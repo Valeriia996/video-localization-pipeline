@@ -1,0 +1,114 @@
+# ============================================================================
+#  Video pipeline configuration
+#  Every tunable lives here. Stages read this file, nothing is hard-coded.
+# ============================================================================
+
+project:
+  work_dir: work            # all intermediate + final files land here
+  keep_intermediate: true   # false = delete large temp folders after each stage
+
+source:
+  video: ""                 # REQUIRED: path to the source screencast
+  language: uk              # spoken language of the source
+
+# ---------------------------------------------------------------- stage 1 --
+transcribe:
+  model: medium             # tiny | base | small | medium | large-v3
+  device: cpu               # cpu is safer here; GPU is needed by the avatar stages
+  compute_type: int8
+  cpu_threads: 14
+  vad_min_silence_ms: 300
+
+# ---------------------------------------------------------------- stage 2 --
+# Whisper word boundaries carry ~50-150 ms of error. Cutting closer than these
+# guards clips word tails (consonants) and next-word onsets - it was audible.
+cut_pauses:
+  pad_after: 0.20           # silence kept AFTER a word before a cut starts
+  pad_before: 0.16          # silence kept BEFORE the next word
+  extra_gap: 0.12           # only cut gaps longer than pad_after+pad_before+this
+  head_keep: 0.30           # silence kept before the very first word
+
+# ---------------------------------------------------------------- stage 3 --
+translate:
+  target_language: English
+  # Terms the recogniser mangles; applied before translation.
+  # Terms the recogniser mangles. Keys are what it hears, values are the
+  # correct spelling. Fill in for your own product.
+  fixups:
+    "MisheardName": "CorrectName"
+  # Optional: force a specific model for the LLM step
+  llm_model: claude-sonnet-5
+
+# ---------------------------------------------------------------- stage 4 --
+tts:
+  voice_id: ""              # ElevenLabs voice id; empty = read from voice_id.txt
+  model: eleven_multilingual_v2
+  gap: 0.28                 # pause inserted between semantic blocks
+  lead: 0.30                # silence before the first block
+  # Minimal chain on purpose. An earlier version used afftdn + agate + loudnorm:
+  # loudnorm lifted the noise floor by 9 dB along with the voice, and afftdn
+  # removed nothing audible. Plain gain preserves the source voice-to-noise ratio.
+  clean_filter: "highpass=f=70,volume=6dB"
+  # Removes room tone baked into cloned voices. Filters cannot touch noise that
+  # sits UNDER speech - this model can. Verified by ear, not by metrics.
+  audio_isolation: true
+  voice_settings:
+    stability: 0.5
+    similarity_boost: 0.75
+    style: 0.0
+    use_speaker_boost: true
+
+# ---------------------------------------------------------------- stage 5 --
+# The narration is authoritative: video is time-scaled to fit the speech,
+# never the other way round. Stretching audio is what made the pacing choppy.
+fit:
+  fps: 30
+  warn_speed_above: 1.55    # log a warning when a block is sped up more than this
+  warn_speed_below: 0.75
+
+# ---------------------------------------------------------------- stage 6 --
+zooms:
+  enabled: true
+  analysis_fps: 3.0
+  window: 2.0               # seconds per activity window
+  analysis_width: 320
+  max_zoom: 1.65            # source_width / out_width -> above this we upscale
+  cover: 0.72               # region of interest fills this share of the view
+  min_shot: 3.0             # shorter shots read as twitchy
+  smooth: 2                 # moving-average half-window over activity centres
+  transition: 1.2           # seconds of camera travel at the start of a shot
+  out_width: 1920
+
+# ---------------------------------------------------------------- stage 7 --
+avatar:
+  enabled: true
+  photo: ""                 # portrait: front-facing, level head, even light
+  driving_video: ""         # your face performing; supplies the expressions
+  liveportrait:
+    python: "/path/to/conda/envs/liveportrait/python.exe"
+    repo: "/path/to/LivePortrait"
+  musetalk:
+    python: "/path/to/conda/envs/musetalk/python.exe"
+    repo: "/path/to/MuseTalk"
+    bbox_shift: 0           # negative = smaller mouth opening (range shown at runtime)
+    batch_size: 4           # 8 GB VRAM: keep small. Defaults thrash and run ~78x slower.
+    fps: 30
+    parsing_mode: jaw
+    use_float16: true
+
+# ---------------------------------------------------------------- stage 8 --
+badge:
+  diameter: 460
+  ring: 12
+  ring_color: "#FFFFFF"
+  margin: 55
+  position: bottom-right    # bottom-right | bottom-left | top-right | top-left
+
+encode:
+  codec: h264_nvenc
+  nvenc_preset: hq          # ffmpeg 4.x rejects p1..p7 presets
+  qp: 21
+  fallback_codec: libx264
+  fallback_preset: veryfast
+  fallback_crf: 22
+  audio_bitrate: 192k

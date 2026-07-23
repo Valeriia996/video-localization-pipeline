@@ -1,0 +1,43 @@
+# ---- secrets ----------------------------------------------------------
+.env
+*.key
+
+# ---- pipeline output --------------------------------------------------
+work/
+proto/
+results/
+
+# ---- media (personal footage, photos, audio) --------------------------
+*.mp4
+*.mov
+*.MOV
+*.avi
+*.mkv
+*.wav
+*.mp3
+*.m4a
+*.png
+*.jpg
+*.jpeg
+
+# ---- private project content ------------------------------------------
+assets/
+data/
+docs/
+
+# ---- python -----------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# ---- os / editor ------------------------------------------------------
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.gh_token.tmp
+config.local.yaml
+scripts/

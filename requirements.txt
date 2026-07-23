@@ -1,0 +1,14 @@
+# Main pipeline environment (stages 1-6, 8).
+# The avatar stage drives LivePortrait and MuseTalk in their own conda envs,
+# because their numpy pins conflict with each other and with this one.
+
+faster-whisper>=1.0.0     # stage 1: word-level timestamps
+requests>=2.31.0          # stage 4: audio isolation upload
+pyyaml>=6.0               # config
+numpy>=1.23,<2.0          # stage 6: frame diffing
+pillow>=10.0.0            # stage 6/8: frames and badge masks
+anthropic>=0.40.0         # stage 3, optional: LLM translation
+audioop-lts; python_version >= "3.13"   # stdlib audioop was removed in 3.13
+
+# System requirement: ffmpeg + ffprobe on PATH
+#   conda install -c conda-forge ffmpeg
